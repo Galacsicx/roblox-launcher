@@ -17,32 +17,38 @@
 <div class="status" id="status">Ожидание ввода...</div>
 
 <script>
-  let timer;
-  const input = document.getElementById('input');
-  const output = document.getElementById('output');
-  const status = document.getElementById('status');
+  var timer;
+  var input = document.getElementById('input');
+  var output = document.getElementById('output');
+  var status = document.getElementById('status');
 
-  async function copyToClipboard(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch (err) {
-      const temp = document.createElement('textarea');
-      temp.value = text;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      document.body.removeChild(temp);
+  function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function() {
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
     }
   }
 
-  output.addEventListener('click', () => {
+  function fallbackCopy(text) {
+    var temp = document.createElement('textarea');
+    temp.value = text;
+    document.body.appendChild(temp);
+    temp.select();
+    document.execCommand('copy');
+    document.body.removeChild(temp);
+  }
+
+  output.addEventListener('click', function() {
     if (output.innerText !== 'Перевод появится здесь...') {
       copyToClipboard(output.innerText);
       status.innerText = 'Скопировано заново! Жмите Ctrl+V в Discord';
     }
   });
 
-  input.addEventListener('keydown', (e) => {
+  input.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       input.value = '';
@@ -51,34 +57,26 @@
     }
   });
 
-  async function translateText(text) {
-    try {
-      const googleUrl = `https://googleapis.com{encodeURIComponent(text)}`;
-      const res = await fetch(googleUrl);
-      if (!res.ok) throw new Error('Google недоступен');
-      const data = await res.json();
-      let result = '';
-      for (let i = 0; i < data[0].length; i++) {
-        if (data[0][i][0]) result += data[0][i][0];
-      }
-      if (result) return result;
-    } catch (e) {
-      // Если Google заблокирован, пробуем резервный сервер MyMemory
-    }
-
-    const myMemoryUrl = `https://translated.net{encodeURIComponent(text)}&langpair=ru|uk`;
-    const res2 = await fetch(myMemoryUrl);
-    if (!res2.ok) throw new Error('Оба сервера недоступны');
-    const data2 = await res2.json();
-    if (data2 && data2.responseData && data2.responseData.translatedText) {
-      return data2.responseData.translatedText;
-    }
-    throw new Error('Не удалось получить перевод');
+  function translateText(text) {
+    var encoded = encodeURIComponent(text);
+    var url = 'https://translated.net' + encoded + '&langpair=ru|uk';
+    
+    return fetch(url)
+      .then(function(res) {
+        if (!res.ok) throw new Error('Ошибка сервера: ' + res.status);
+        return res.json();
+      })
+      .then(function(data) {
+        if (data && data.responseData && data.responseData.translatedText) {
+          return data.responseData.translatedText;
+        }
+        throw new Error('Пустой ответ');
+      });
   }
 
-  input.addEventListener('input', () => {
+  input.addEventListener('input', function() {
     clearTimeout(timer);
-    const text = input.value.trim();
+    var text = input.value.trim();
     if (!text) {
       output.innerText = 'Перевод появится здесь...';
       status.innerText = 'Ожидание ввода...';
@@ -86,15 +84,16 @@
     }
     status.innerText = 'Перевожу...';
 
-    timer = setTimeout(async () => {
-      try {
-        const translated = await translateText(text);
-        output.innerText = translated;
-        await copyToClipboard(translated);
-        status.innerText = 'Готово и скопировано! Вставляйте в Discord (Ctrl+V)';
-      } catch (e) {
-        status.innerText = 'Ошибка: ' + e.message;
-      }
+    timer = setTimeout(function() {
+      translateText(text)
+        .then(function(translated) {
+          output.innerText = translated;
+          copyToClipboard(translated);
+          status.innerText = 'Готово и скопировано! Вставляйте в Discord (Ctrl+V)';
+        })
+        .catch(function(e) {
+          status.innerText = 'Ошибка: ' + e.message;
+        });
     }, 350);
   });
 </script>
