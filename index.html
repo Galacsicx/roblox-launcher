@@ -63,16 +63,20 @@
 
     timer = setTimeout(async () => {
       try {
-        const url = `https://googleapis.com{encodeURIComponent(text)}`;
+        const url = `https://translated.net{encodeURIComponent(text)}&langpair=ru|uk`;
         const res = await fetch(url);
         const data = await res.json();
-        const translated = data[0].map(item => item[0]).join('');
-
-        output.innerText = translated;
-        await copyToClipboard(translated);
-        status.innerText = 'Готово и скопировано! Вставляйте в Discord (Ctrl+V)';
+        
+        if (data && data.responseData && data.responseData.translatedText) {
+          const translated = data.responseData.translatedText;
+          output.innerText = translated;
+          await copyToClipboard(translated);
+          status.innerText = 'Готово и скопировано! Вставляйте в Discord (Ctrl+V)';
+        } else {
+          status.innerText = 'Сервер вернул пустой ответ.';
+        }
       } catch (e) {
-        status.innerText = 'Ошибка соединения с переводчиком.';
+        status.innerText = 'Ошибка сети: ' + e.message;
       }
     }, 350);
   });
